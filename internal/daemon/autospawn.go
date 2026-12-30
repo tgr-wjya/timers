@@ -3,27 +3,33 @@ package daemon
 import (
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
+	"runtime"
+	"strings"
 	"time"
-	"timers/internal/ipc"
+	"os/exec"
+
+	"github.com/tgr-wjya/timers/internal/ipc"
 )
 
-func DefaultSocketPath() string {
-	runtimeDir := os.Getenv("XDG_RUNTIME_DIR")
-	if runtimeDir == "" {
-		runtimeDir = filepath.Join(os.TempDir(), fmt.Sprintf("timer-%d", os.Getuid()))
+func DefaultDBPath() string {
+	if env := os.Getenv("TIMER_DB"); env != "" {
+		return env
 	}
-	return filepath.Join(runtimeDir, "timer.sock")
+	if dataDir := os.Getenv("XDG_DATA_HOME"); dataDir != "" {
+		return filepath.Join(dataDir, "timer", "timers.db")
+	}
+	if runtime.GOOS == "darwin" || runtime.GOOS == "windows" {
+		if cfgDir, err := os.UserConfigDir(); err == nil && cfgDir != "" {
+			return filepath.Join(cfgDir, "timer", "timers.db")
+		}
+	}
+	home, _ := os.UserHomeDir()
+	return filepath.Join(home, ".local", "share", "timer", "timers.db")
 }
 
-func DefaultDBPath() string {
-	dataDir := os.Getenv("XDG_DATA_HOME")
-	if dataDir == "" {
-		home, _ := os.UserHomeDir()
-		dataDir = filepath.Join(home, ".local", "share")
-	}
-	return filepath.Join(dataDir, "timer", "timers.db")
+func defaultLogPath(_ string, dbPath string) string {
+	return filepath.Join(filepath.Dir(dbPath), "daemon.log")
 }
 
 func EnsureDaemonRunning(socketPath, dbPath string) (*ipc.Client, error) {
@@ -43,12 +49,13 @@ func EnsureDaemonRunning(socketPath, dbPath string) (*ipc.Client, error) {
 		_ = client.Close()
 	}
 
-	// 2. Dead/stale socket cleanup
-	_ = os.Remove(socketPath)
-
-	// Ensure runtime dir exists
-	_ = os.MkdirAll(filepath.Dir(socketPath), 0755)
-	_ = os.MkdirAll(filepath.Dir(dbPath), 0755)
+	// 2. Dead/stale socket cleanup (named pipes on Windows are kernel-managed)
+	isPipe := strings.HasPrefix(socketPath, `\\.\pipe\`)
+	if !isPipe {
+		_ = os.Remove(socketPath)
+		_ = os.MkdirAll(filepath.Dir(socketPath), 0700)
+	}
+	_ = os.MkdirAll(filepath.Dir(dbPath), 0700)
 
 	// 3. Spawn detached daemon process
 	exe, err := os.Executable()
@@ -57,8 +64,8 @@ func EnsureDaemonRunning(socketPath, dbPath string) (*ipc.Client, error) {
 	}
 
 	cmd := exec.Command(exe, "daemon", "--socket", socketPath, "--db", dbPath)
-	logPath := filepath.Join(filepath.Dir(socketPath), "daemon.log")
-	logFile, logErr := os.OpenFile(logPath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0644)
+	logPath := defaultLogPath(socketPath, dbPath)
+	logFile, logErr := os.OpenFile(logPath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0600)
 	if logErr == nil {
 		cmd.Stdout = logFile
 		cmd.Stderr = logFile
@@ -73,12 +80,15 @@ func EnsureDaemonRunning(socketPath, dbPath string) (*ipc.Client, error) {
 
 	// 4. Poll socket until ready
 	var readyClient *ipc.Client
-	for i := 0; i < 35; i++ {
+	for i := 0; i < 40; i++ {
 		time.Sleep(30 * time.Millisecond)
 		c, err := ipc.Dial(socketPath)
 		if err == nil && c.Ping() {
 			readyClient = c
 			break
+		}
+		if c != nil {
+			_ = c.Close()
 		}
 	}
 

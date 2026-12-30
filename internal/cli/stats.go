@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"strings"
 	"time"
-	"timers/internal/daemon"
-	"timers/internal/ipc"
-	"timers/internal/ui"
+	"github.com/tgr-wjya/timers/internal/daemon"
+	"github.com/tgr-wjya/timers/internal/ipc"
+	"github.com/tgr-wjya/timers/internal/ui"
 )
 
 func RunStats(args []string) error {

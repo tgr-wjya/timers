@@ -22,7 +22,7 @@ func TestEngineLifecycle(t *testing.T) {
 	defer engine.Stop()
 
 	// 1. Start a timer
-	tm := engine.Start("Deep Work", 10*time.Second, CategoryGeneral, []string{"focus"})
+	tm := engine.Start("Deep Work", 10*time.Second, CategoryGeneral, []string{"focus"}, false)
 	if tm.ID != 1 {
 		t.Fatalf("expected ID 1, got %d", tm.ID)
 	}
@@ -74,7 +74,7 @@ func TestEngineLifecycle(t *testing.T) {
 	mu.Unlock()
 
 	// 5. Start another and cancel it
-	tm2 := engine.Start("Tea", 5*time.Minute, CategoryGeneral, nil)
+	tm2 := engine.Start("Tea", 5*time.Minute, CategoryGeneral, nil, false)
 	cancelled, err := engine.Cancel(tm2.ID)
 	if err != nil {
 		t.Fatalf("unexpected error cancelling: %v", err)
@@ -107,7 +107,7 @@ func TestEngineRestoreAndIDSequence(t *testing.T) {
 	}
 
 	// Starting a new timer must assign ID 13 (max + 1), avoiding collision with 1..12
-	next := engine.Start("New Task", 10*time.Minute, CategoryGeneral, nil)
+	next := engine.Start("New Task", 10*time.Minute, CategoryGeneral, nil, false)
 	if next.ID != 13 {
 		t.Fatalf("expected next ID to be 13, got %d", next.ID)
 	}

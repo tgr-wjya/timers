@@ -6,8 +6,6 @@ import (
 	"errors"
 	"io"
 	"net"
-	"os"
-	"path/filepath"
 	"sync"
 )
 
@@ -24,16 +22,7 @@ type Server struct {
 }
 
 func NewServer(socketPath string, handler HandlerFunc) (*Server, error) {
-	// Ensure parent directory exists
-	dir := filepath.Dir(socketPath)
-	if err := os.MkdirAll(dir, 0755); err != nil {
-		return nil, err
-	}
-
-	// Remove stale socket if exists
-	_ = os.Remove(socketPath)
-
-	l, err := net.Listen("unix", socketPath)
+	l, err := listenIPC(socketPath)
 	if err != nil {
 		return nil, err
 	}
@@ -114,7 +103,7 @@ func (s *Server) Close() error {
 		}
 		s.conns = make(map[net.Conn]struct{})
 		s.mu.Unlock()
-		_ = os.Remove(s.socketPath)
+		cleanupIPC(s.socketPath)
 	})
 	return err
 }

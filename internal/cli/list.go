@@ -5,8 +5,8 @@ import (
 	"os"
 	"text/tabwriter"
 	"time"
-	"timers/internal/ipc"
-	"timers/internal/ui"
+	"github.com/tgr-wjya/timers/internal/ipc"
+	"github.com/tgr-wjya/timers/internal/ui"
 )
 
 func RunList(args []string) error {

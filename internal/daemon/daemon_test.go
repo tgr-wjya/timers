@@ -4,8 +4,8 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
-	"timers/internal/ipc"
-	"timers/internal/storage"
+	"github.com/tgr-wjya/timers/internal/ipc"
+	"github.com/tgr-wjya/timers/internal/storage"
 )
 
 func TestDaemonLifecycle(t *testing.T) {

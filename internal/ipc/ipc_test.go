@@ -4,7 +4,7 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
-	"timers/internal/timer"
+	"github.com/tgr-wjya/timers/internal/timer"
 )
 
 func TestIPCRoundtrip(t *testing.T) {

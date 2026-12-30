@@ -3,10 +3,14 @@ package main
 import (
 	"fmt"
 	"os"
-	"timers/internal/cli"
+
+	"github.com/tgr-wjya/timers/internal/cli"
 )
 
+var version = "dev"
+
 func main() {
+	cli.Version = version
 	if err := cli.Execute(os.Args[1:]); err != nil {
 		fmt.Fprintf(os.Stderr, "Error: %s\n", err.Error())
 		os.Exit(1)

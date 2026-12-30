@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 	"time"
-	"timers/internal/timer"
+	"github.com/tgr-wjya/timers/internal/timer"
 )
 
 func TestFormatProgressLine(t *testing.T) {

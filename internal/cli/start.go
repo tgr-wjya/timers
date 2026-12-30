@@ -4,9 +4,10 @@ import (
 	"fmt"
 	"os"
 	"strings"
-	"timers/internal/ipc"
-	"timers/internal/timer"
-	"timers/internal/ui"
+
+	"github.com/tgr-wjya/timers/internal/ipc"
+	"github.com/tgr-wjya/timers/internal/timer"
+	"github.com/tgr-wjya/timers/internal/ui"
 )
 
 func RunStart(args []string) error {
@@ -32,13 +33,18 @@ func RunStart(args []string) error {
 			watch = true
 		case arg == "-m" || arg == "--mute":
 			mute = true
-		case arg == "-t" || arg == "--tag":
+		case arg == "-t" || arg == "--title":
+			if i+1 < len(args) {
+				title = args[i+1]
+				i++
+			}
+		case arg == "--tag":
 			if i+1 < len(args) {
 				tags = strings.Split(args[i+1], ",")
 				i++
 			}
 		case strings.HasPrefix(arg, "-"):
-			// Ignore other flags
+			// Ignore unknown flags
 		default:
 			if title == "" {
 				title = arg

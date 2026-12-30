@@ -1,23 +1,40 @@
 package notify
 
 import (
-	"fmt"
 	"os"
 	"os/exec"
 	"runtime"
 )
 
-func Send(title, message string, critical bool) {
-	fmt.Fprintf(os.Stdout, "\033]777;notify;%s;%s\007", title, message)
+const windowsToastScript = `
+$title = [Security.SecurityElement]::Escape($env:TIMER_NOTIFY_TITLE)
+$msg = [Security.SecurityElement]::Escape($env:TIMER_NOTIFY_MSG)
+[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] > $null
+[Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType = WindowsRuntime] > $null
+$xml = New-Object Windows.Data.Xml.Dom.XmlDocument
+$xml.LoadXml("<toast><visual><binding template='ToastGeneric'><text>$title</text><text>$msg</text></binding></visual></toast>")
+$toast = [Windows.UI.Notifications.ToastNotification]::new($xml)
+[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe').Show($toast)
+`
 
+const macOSNotifyScript = `on run argv
+display notification (item 2 of argv) with title (item 1 of argv)
+end run`
+
+func Send(title, message string, critical bool) {
 	go func() {
 		switch runtime.GOOS {
 		case "darwin":
-			script := fmt.Sprintf(`display notification %q with title %q`, message, title)
-			_ = exec.Command("osascript", "-e", script).Run()
+			cmd := exec.Command("osascript", "-e", macOSNotifyScript, "--", title, message)
+			_ = cmd.Run()
 		case "windows":
-			psScript := fmt.Sprintf(`[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] > $null; $t = [Windows.UI.Notifications.ToastNotificationManager]::GetTemplateContent(0); $t.GetElementsByTagName('text')[0].AppendChild($t.CreateTextNode(%q)) > $null; [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('timer').Show([Windows.UI.Notifications.ToastNotification]::new($t))`, title+" - "+message)
-			_ = exec.Command("powershell", "-NoProfile", "-NonInteractive", "-Command", psScript).Run()
+			cmd := exec.Command("powershell", "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", windowsToastScript)
+			cmd.Env = append(os.Environ(),
+				"TIMER_NOTIFY_TITLE="+title,
+				"TIMER_NOTIFY_MSG="+message,
+			)
+			hideWindow(cmd)
+			_ = cmd.Run()
 		default:
 			if path, err := exec.LookPath("notify-send"); err == nil {
 				args := []string{"--app-name=timer", "--icon=alarm-symbolic"}

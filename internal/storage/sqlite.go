@@ -7,8 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
-	"timers/internal/pomodoro"
-	"timers/internal/timer"
+	"github.com/tgr-wjya/timers/internal/pomodoro"
+	"github.com/tgr-wjya/timers/internal/timer"
 
 	_ "modernc.org/sqlite"
 )

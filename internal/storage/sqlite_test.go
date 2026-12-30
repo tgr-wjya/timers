@@ -3,7 +3,7 @@ package storage
 import (
 	"testing"
 	"time"
-	"timers/internal/timer"
+	"github.com/tgr-wjya/timers/internal/timer"
 )
 
 func TestStorageOperations(t *testing.T) {

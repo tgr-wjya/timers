@@ -8,8 +8,8 @@ import (
 	"strings"
 	"syscall"
 	"time"
-	"timers/internal/ipc"
-	"timers/internal/timer"
+	"github.com/tgr-wjya/timers/internal/ipc"
+	"github.com/tgr-wjya/timers/internal/timer"
 
 	"github.com/mattn/go-isatty"
 )
@@ -107,6 +107,9 @@ func isTTY(w io.Writer) bool {
 
 func RenderWatch(client *ipc.Client, id int, out io.Writer) error {
 	tty := isTTY(out)
+	if tty {
+		enableVirtualTerminal(out)
+	}
 
 	sigChan := make(chan os.Signal, 1)
 	signal.Notify(sigChan, os.Interrupt, syscall.SIGTERM)

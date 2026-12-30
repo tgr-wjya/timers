@@ -1,19 +1,22 @@
 package ipc
 
 import (
-	"timers/internal/timer"
+	"github.com/tgr-wjya/timers/internal/timer"
 )
 
 type Request struct {
-	Action      string   `json:"action"` // start, list, cancel, pause, resume, pomo_next, watch, ping, stop
-	DurationSec int      `json:"duration_sec,omitempty"`
-	Title       string   `json:"title,omitempty"`
-	Category    string   `json:"category,omitempty"`
-	ID          int      `json:"id,omitempty"`
-	Tags        []string `json:"tags,omitempty"`
-	SinceSec    int      `json:"since_sec,omitempty"`
-	Limit       int      `json:"limit,omitempty"`
-	Mute        bool     `json:"mute,omitempty"`
+	Action       string   `json:"action"` // start, list, cancel, pause, resume, pomo_start, pomo_next, watch, ping, stop
+	DurationSec  int      `json:"duration_sec,omitempty"`
+	BreakSec     int      `json:"break_sec,omitempty"`
+	LongBreakSec int      `json:"long_break_sec,omitempty"`
+	Rounds       int      `json:"rounds,omitempty"`
+	Title        string   `json:"title,omitempty"`
+	Category     string   `json:"category,omitempty"`
+	ID           int      `json:"id,omitempty"`
+	Tags         []string `json:"tags,omitempty"`
+	SinceSec     int      `json:"since_sec,omitempty"`
+	Limit        int      `json:"limit,omitempty"`
+	Mute         bool     `json:"mute,omitempty"`
 }
 
 type Response struct {

@@ -15,7 +15,7 @@ type Client struct {
 }
 
 func Dial(socketPath string) (*Client, error) {
-	conn, err := net.DialTimeout("unix", socketPath, 150*time.Millisecond)
+	conn, err := dialIPC(socketPath, 150*time.Millisecond)
 	if err != nil {
 		return nil, err
 	}

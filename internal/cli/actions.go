@@ -3,7 +3,7 @@ package cli
 import (
 	"fmt"
 	"strconv"
-	"timers/internal/ipc"
+	"github.com/tgr-wjya/timers/internal/ipc"
 )
 
 func parseID(args []string, cmdName string) (int, error) {

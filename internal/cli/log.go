@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"os"
 	"text/tabwriter"
-	"timers/internal/ui"
+	"github.com/tgr-wjya/timers/internal/ui"
 )
 
 func RunLog(args []string) error {

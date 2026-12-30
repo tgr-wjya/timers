@@ -2,9 +2,11 @@ package cli
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
-	"timers/internal/ipc"
-	"timers/internal/timer"
+
+	"github.com/tgr-wjya/timers/internal/ipc"
+	"github.com/tgr-wjya/timers/internal/timer"
 )
 
 func RunPomodoro(args []string) error {
@@ -32,25 +34,47 @@ func RunPomodoro(args []string) error {
 	}
 
 	taskName := "Pomodoro"
-	var durationSec int
+	var durationSec, breakSec, longBreakSec, rounds int
+	var mute bool
 
 	for i := 0; i < len(args); i++ {
 		arg := args[i]
-		if arg == "--work" && i+1 < len(args) {
-			dur, err := timer.ParseDuration(args[i+1])
-			if err == nil {
+		switch {
+		case arg == "--work" && i+1 < len(args):
+			if dur, err := timer.ParseDuration(args[i+1]); err == nil {
 				durationSec = int(dur.Seconds())
 			}
 			i++
-		} else if !strings.HasPrefix(arg, "-") {
+		case arg == "--break" && i+1 < len(args):
+			if dur, err := timer.ParseDuration(args[i+1]); err == nil {
+				breakSec = int(dur.Seconds())
+			}
+			i++
+		case arg == "--long" && i+1 < len(args):
+			if dur, err := timer.ParseDuration(args[i+1]); err == nil {
+				longBreakSec = int(dur.Seconds())
+			}
+			i++
+		case arg == "--rounds" && i+1 < len(args):
+			if r, err := strconv.Atoi(args[i+1]); err == nil && r > 0 {
+				rounds = r
+			}
+			i++
+		case arg == "-m" || arg == "--mute":
+			mute = true
+		case !strings.HasPrefix(arg, "-"):
 			taskName = arg
 		}
 	}
 
 	resp, err := client.Send(ipc.Request{
-		Action:      "pomo_start",
-		Title:       taskName,
-		DurationSec: durationSec,
+		Action:       "pomo_start",
+		Title:        taskName,
+		DurationSec:  durationSec,
+		BreakSec:     breakSec,
+		LongBreakSec: longBreakSec,
+		Rounds:       rounds,
+		Mute:         mute,
 	})
 	if err != nil {
 		return err

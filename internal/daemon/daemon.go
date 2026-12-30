@@ -7,12 +7,13 @@ import (
 	"sync"
 	"syscall"
 	"time"
-	"timers/internal/ipc"
-	"timers/internal/notify"
-	"timers/internal/pomodoro"
-	"timers/internal/sound"
-	"timers/internal/storage"
-	"timers/internal/timer"
+
+	"github.com/tgr-wjya/timers/internal/ipc"
+	"github.com/tgr-wjya/timers/internal/notify"
+	"github.com/tgr-wjya/timers/internal/pomodoro"
+	"github.com/tgr-wjya/timers/internal/sound"
+	"github.com/tgr-wjya/timers/internal/storage"
+	"github.com/tgr-wjya/timers/internal/timer"
 )
 
 type Daemon struct {
@@ -40,30 +41,26 @@ func NewDaemon(socketPath, dbPath string) (*Daemon, error) {
 		stopChan:   make(chan struct{}),
 	}
 
-	// Completion callback from engine
+	// Completion callback from engine (receives an isolated copy of Timer)
 	cb := func(tm *timer.Timer, event string) {
 		if event == "completed" {
 			d.handleTimerCompleted(tm)
 		}
-		// Persist update in database
 		_ = d.store.UpdateTimer(tm)
 	}
 
 	d.engine = timer.NewEngine(cb)
 
-	// Set nextID to avoid ID collision with previous sessions
 	if maxID, err := d.store.GetMaxID(); err == nil && maxID > 0 {
 		d.engine.SetNextID(maxID + 1)
 	}
 
-	// Recover active timers from DB if any
 	active, err := d.store.GetActiveTimers()
 	if err == nil {
 		now := time.Now()
 		var alive []*timer.Timer
 		for _, a := range active {
 			if a.Status == timer.StatusRunning && !now.Before(a.TargetEnd) {
-				// Expired while daemon was off
 				a.Status = timer.StatusCompleted
 				ended := a.TargetEnd
 				a.EndedAt = &ended
@@ -108,7 +105,6 @@ func (d *Daemon) Start() error {
 }
 
 func (d *Daemon) handleTimerCompleted(tm *timer.Timer) {
-	// Audio chime (unless muted)
 	if !tm.Mute {
 		if tm.Category == timer.CategoryPomodoroBreak {
 			sound.Play(sound.SoundComplete)
@@ -117,12 +113,11 @@ func (d *Daemon) handleTimerCompleted(tm *timer.Timer) {
 		}
 	}
 
-	// Notification
 	title := fmt.Sprintf("Timer Finished: %s", tm.Title)
 	msg := fmt.Sprintf("Duration: %s completed at %s.", tm.Duration.String(), time.Now().Format("15:04:05"))
 	if tm.Category == timer.CategoryPomodoroWork {
 		title = "Pomodoro: Focus Block Finished!"
-		msg = fmt.Sprintf("Time for a break! Completed 25m session on '%s'.", tm.Title)
+		msg = fmt.Sprintf("Time for a break! Completed %s session on '%s'.", tm.Duration.String(), tm.Title)
 	} else if tm.Category == timer.CategoryPomodoroBreak {
 		title = "Pomodoro: Break Ended!"
 		msg = "Ready to start the next focus block?"
@@ -145,8 +140,7 @@ func (d *Daemon) handleRequest(req ipc.Request) ipc.Response {
 		if cat == "" {
 			cat = timer.CategoryGeneral
 		}
-		tm := d.engine.Start(req.Title, dur, cat, req.Tags)
-		tm.Mute = req.Mute
+		tm := d.engine.Start(req.Title, dur, cat, req.Tags, req.Mute)
 		_ = d.store.SaveTimer(tm)
 		return ipc.Response{Status: "ok", Timer: tm}
 
@@ -195,16 +189,25 @@ func (d *Daemon) handleRequest(req ipc.Request) ipc.Response {
 		if req.DurationSec > 0 {
 			cfg.WorkDuration = time.Duration(req.DurationSec) * time.Second
 		}
+		if req.BreakSec > 0 {
+			cfg.ShortBreak = time.Duration(req.BreakSec) * time.Second
+		}
+		if req.LongBreakSec > 0 {
+			cfg.LongBreak = time.Duration(req.LongBreakSec) * time.Second
+		}
+		if req.Rounds > 0 {
+			cfg.TotalRounds = req.Rounds
+		}
 		cycle := pomodoro.NewCycle(req.Title, cfg)
 		d.activePomo = cycle
 		_ = d.store.SavePomodoroCycle(cycle)
 
-		// Start first work timer
 		tm := d.engine.Start(
 			fmt.Sprintf("%s (Round %d/%d)", cycle.TaskName, cycle.Round, cycle.Config.TotalRounds),
 			cycle.Config.WorkDuration,
 			timer.CategoryPomodoroWork,
 			req.Tags,
+			req.Mute,
 		)
 		_ = d.store.SaveTimer(tm)
 		return ipc.Response{Status: "ok", Timer: tm}
@@ -229,7 +232,7 @@ func (d *Daemon) handleRequest(req ipc.Request) ipc.Response {
 			title = fmt.Sprintf("%s (Round %d/%d)", d.activePomo.TaskName, d.activePomo.Round, d.activePomo.Config.TotalRounds)
 		}
 
-		tm := d.engine.Start(title, dur, cat, nil)
+		tm := d.engine.Start(title, dur, cat, nil, false)
 		_ = d.store.SaveTimer(tm)
 		return ipc.Response{Status: "ok", Timer: tm}
 
